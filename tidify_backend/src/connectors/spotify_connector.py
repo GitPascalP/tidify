@@ -27,47 +27,64 @@ class SpotifyConnector(Connector):
         self,
     ) -> None:
         scope = (
-            "playlist-read-private playlist-read-collaborative playlist-modify-private"
+            "playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public"
         )
         self.session = spotipy.Spotify(auth_manager=SpotifyOAuth(scope=scope))
+
+        self.user_data.id = self.session.current_user()["id"]
+        self.user_data.name = self.session.current_user()["display_name"]
+
         logger.info(f"Logged in as: {self.session.current_user()["display_name"]}")
-
-    def get_user_data(self) -> UserData:
-        return UserData()
-
 
     def get_playlists(
         self,
+        limit: int = 1000,
     ) -> dict:
-        playlist_data = {}
         playlists = self.session.current_user_playlists()
 
-        if playlists["items"]:
-            for idx, playlist in enumerate(playlists["items"]):
-                tracks = self.session.playlist_tracks(playlist["id"])
-                playlist_tracks = self.get_tracks_from_playlist(tracks)
-                playlist_data[playlist["name"]] = playlist_tracks
+        if playlists:
+            for idx, p in enumerate(playlists["items"]):
+                extracted_tracks = self.get_playlist_tracks(p["id"])
+                self.user_data.playlists.append(
+                    Playlist(
+                        id=p["id"],
+                        name=p["name"],
+                        uri=p["uri"],
+                        num_tracks=len(extracted_tracks),
+                        tracks=extracted_tracks,
+                    )
+                )
+
+                if idx > limit:
+                    break
         else:
             logger.warning("No playlists found")
 
-        return playlist_data
+        logger.debug(f"{len(self.user_data.playlists)} playlists found")
 
-    def get_tracks_from_playlist(self, tracks: list) -> List[namedtuple]:
-        tracks_from_playlist = []
-        track_data = namedtuple("Track", "name, artist")
+    def get_playlist_tracks(self, playlist_id: str) -> list:
+        spotify_playlist = self.session.playlist_tracks(playlist_id)
+        playlist_tracks = []
 
-        if tracks["items"]:
-            tracks_from_playlist = [
-                track_data(item["track"]["name"], item["track"]["artists"][0]["name"])
-                for item in tracks["items"]
-            ]
+        if spotify_playlist:
+            for t in spotify_playlist["items"]:
+                playlist_tracks.append(
+                    Track(
+                        id=t["track"]["id"],
+                        uri=t["track"]["uri"],
+                        name=t["track"]["name"],
+                        artist=t["track"]["artists"][0]["name"],
+                        album=t["track"]["album"]["name"],
+                        playback=t["track"]["id"],
+                    )
+                )
         else:
             logger.warning(
                 "Playlist {playlist.name} is empty or tracks can not be found"
             )
-        return tracks_from_playlist
+        return playlist_tracks
 
-    def find_track(self, track: namedtuple) -> dict:
+    def find_track(self, track: Track) -> dict:
         searched_track = {}
         search_results = self.session.search(track.name)
 
@@ -79,25 +96,28 @@ class SpotifyConnector(Connector):
                 track.artist, result_artists, n=3, cutoff=0.6
             )
 
+            logging.debug(f"close matches found: {close_matches}")
+
             if len(close_matches) == 1:
                 searched_track = result
-                break
+                return result
             elif len(close_matches) > 1:
+                # TODO implement solution for multiple matches
                 print("multiple artists found", result_artists)
                 raise NotImplementedError
             else:
-                print("add logging for not found and remeber what track not found")
-
-        return searched_track
+                logging.warn(f"Track: {track.name} not found on spotify")
+                return None
 
     def create_playlist(
-        self, playlist_name: str, track_list: list, public_visibilty: bool = False
+        self, playlist: Playlist, public_visibilty: bool = False
     ) -> None:
         # TODO search for name first if exists before creating list / or update existing list
         # propose input to create new one, add copy or merge/ update
         new_playlist = self.session.user_playlist_create(
             user=self.session.current_user()["id"],
-            name=playlist_name,
+            name=playlist.name + "_test",
             public=public_visibilty,
         )
-        self.session.playlist_add_items(new_playlist["id"], track_list)
+        spotify_track_list = [self.find_track(track) for track in playlist.tracks]
+        self.session.playlist_add_items(new_playlist["id"], spotify_track_list)

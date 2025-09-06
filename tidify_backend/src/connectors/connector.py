@@ -2,6 +2,7 @@ import logging
 
 from utilities.constants import GLOBAL_LOGLEVEL
 from utilities.setup_logger import setup_logger
+from tidify_dataclasses import UserData, Artist, Album, Track, Playlist
 
 setup_logger(log_level=GLOBAL_LOGLEVEL)
 logger = logging.getLogger(__name__)
@@ -14,7 +15,7 @@ class Connector:
         self,
     ) -> None:
         self.session: object = None
-        self.playlists: list = []
+        self.user_data = UserData()
 
     def login(
         self,

@@ -1,43 +1,48 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Optional, List
+from collections import namedtuple
 
-# TODO have one for both spotidy and tidal ? => spotify id, tidal id
-
-@dataclass
-class UserData:
-    id: int
-    name: str
-    cover: str
 
 @dataclass
 class Artist:
-    id: int
-    name: str
-    cover: str
+    id: Optional[int] = field(default_factory=lambda: None)
+    name: Optional[str] = field(default_factory=lambda: None)
+    cover: Optional[str] = field(default_factory=lambda: None)
 
 
+@dataclass
 class Album:
-    id: int
-    name: str
-    artist: Artist
-    cover: str
-    num_tracks: int
-    playback: str
+    id: Optional[int] = field(default_factory=lambda: None)
+    name: Optional[str] = field(default_factory=lambda: None)
+    artist: Optional[Artist] = field(default_factory=lambda: None)
+    cover: Optional[str] = field(default_factory=lambda: None)
+    num_tracks: Optional[int] = field(default_factory=lambda: None)
+    playback: Optional[str] = field(default_factory=lambda: None)
 
 
 @dataclass
 class Track:
-    id: int
-    uri: str
-    name: str
-    artist: Artist
-    album: Album
-    playback: str
-    cover: str  # todo maybe taken from album
+    id: Optional[int] = field(default_factory=lambda: None)
+    uri: Optional[str] = field(default_factory=lambda: None)
+    name: Optional[str] = field(default_factory=lambda: None)
+    artist: Optional[Artist] = field(default_factory=lambda: None)
+    album: Optional[Album] = field(default_factory=lambda: None)
+    playback: Optional[str] = field(default_factory=lambda: None)
+    cover: Optional[str] = field(default_factory=lambda: None)
 
 
 @dataclass
 class Playlist:
-    id: int
-    uri: str
-    name: str
-    num_tracks: int
+    id: Optional[int] = field(default_factory=lambda: None)
+    uri: Optional[str] = field(default_factory=lambda: None)
+    name: Optional[str] = field(default_factory=lambda: None)
+    num_tracks: Optional[int] = field(default_factory=lambda: None)
+    tracks: List[Track] = field(default_factory=list)
+
+
+@dataclass
+class UserData:
+    id: Optional[int] = field(default_factory=lambda: None)
+    name: Optional[str] = field(default_factory=lambda: None)
+    cover: Optional[str] = field(default_factory=lambda: None)
+    playlists: List[Playlist] = field(default_factory=list)

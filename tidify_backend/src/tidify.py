@@ -42,22 +42,25 @@ logger = logging.getLogger(__name__)
 def main() -> None:
     # args = parse_arguments()
 
-    spotify_connector = SpotifyConnector()
+    # spotify_connector = SpotifyConnector()
     tidal_connector = TidalConnector()
 
     tidal_connector.login()
-    tidal_connector.get_playlists()
+    tidal_connector.get_playlists(limit=5)
 
-    spotify_connector.login()
-    spotify_connector.get_playlists()
+    tidal_connector.find_track(tidal_connector.user_data.playlists[0].tracks[0])
 
-    # TODO
-    # create interface / main class for
-    # match input playlist with given playlists
-    # control from where to where the playlist should be transfered
 
-    # TODO add find song to connector classes and create playlist func
-    # TODO later: create code to read metedata and get all stats about user
+# spotify_connector.login()
+# spotify_connector.get_playlists()
+
+# TODO
+# create interface / main class for
+# match input playlist with given playlists
+# control from where to where the playlist should be transfered
+
+# TODO add find song to connector classes and create playlist func
+# TODO later: create code to read metedata and get all stats about user
 
 
 if __name__ == "__main__":
