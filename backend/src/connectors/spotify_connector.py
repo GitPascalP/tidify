@@ -8,7 +8,7 @@ from spotipy.oauth2 import SpotifyOAuth
 
 from connectors.connector import Connector
 from utilities.setup_logger import setup_logger
-from tidify_dataclasses import UserData, Artist, Album, Track, Playlist
+from tidify_dataclasses.tidify_dataclasses import UserData, Artist, Album, Track, Playlist
 
 
 setup_logger(log_level="INFO")
@@ -30,12 +30,19 @@ class SpotifyConnector(Connector):
             "playlist-read-private playlist-read-collaborative playlist-modify-private"
         )
         self.session = spotipy.Spotify(auth_manager=SpotifyOAuth(scope=scope))
-        logger.info(f"Logged in as: {self.session.current_user()["display_name"]}")
+        logger.info(f"Spotify - Logged in as: {self.session.current_user()["display_name"]}")
 
     def get_user_data(self) -> UserData:
+        # TODO implement and fill user data 
         return UserData()
 
-
+    def get_album(self, album) -> Album:
+        return Album(
+            name=album["album"]["name"],
+            artist=album["album"]["artists"][0]["name"],
+            num_tracks=album["album"]["total_tracks"],
+            )
+        
     def get_playlists(
         self,
     ) -> dict:
@@ -45,29 +52,65 @@ class SpotifyConnector(Connector):
         if playlists["items"]:
             for idx, playlist in enumerate(playlists["items"]):
                 tracks = self.session.playlist_tracks(playlist["id"])
-                playlist_tracks = self.get_tracks_from_playlist(tracks)
-                playlist_data[playlist["name"]] = playlist_tracks
+                playlist_data[playlist["name"]] = self.get_tracks_from_playlist(tracks)
         else:
-            logger.warning("No playlists found")
-
+            logger.warning(
+                f"Playlist {playlist["name"]} is empty or tracks can not be found"
+            )
         return playlist_data
 
     def get_tracks_from_playlist(self, tracks: list) -> List[namedtuple]:
-        tracks_from_playlist = []
-        track_data = namedtuple("Track", "name, artist")
-
         if tracks["items"]:
             tracks_from_playlist = [
-                track_data(item["track"]["name"], item["track"]["artists"][0]["name"])
-                for item in tracks["items"]
+                Track(
+                    name=track["track"]["name"],
+                    artist=track["track"]["artists"][0]["name"],
+                    album=track["track"]["album"]["name"]
+                    ) for track in tracks["items"]
             ]
+            return tracks_from_playlist
         else:
             logger.warning(
                 "Playlist {playlist.name} is empty or tracks can not be found"
             )
-        return tracks_from_playlist
+            return []
 
-    def find_track(self, track: namedtuple) -> dict:
+    def get_favorite_tracks(self, limit: int = 50) -> list:
+        favorite_tracks = []
+        for offset in range(50):
+            tracks = self.session.current_user_saved_tracks(limit=limit, offset=offset*limit)
+            tracks_converted = self.get_tracks_from_playlist(tracks)
+            favorite_tracks += tracks_converted
+
+            if len(tracks_converted) >= limit:
+                # more tracks to read
+                continue
+            else:
+                # all tracks have been read
+                break
+
+        logging.debug(f"{len(favorite_tracks)} favorite tracks found")
+        return favorite_tracks
+
+    def get_favorite_albums(self, limit: int = 50) -> list:
+        favorite_albums = []
+
+        for offset in range(50):
+            albums = self.session.current_user_saved_albums(limit=limit, offset=offset*limit)
+            albums_converted = [self.get_album(album) for album in albums['items']]
+            favorite_albums += albums_converted
+
+            if len(albums_converted) >= limit:
+                # more albums to read
+                continue
+            else:
+                # all albums have been read
+                break
+
+        logging.debug(f"{len(favorite_albums)} favorite albums found")
+        return favorite_albums
+
+    def find_track(self, track: Track) -> dict:
         searched_track = {}
         search_results = self.session.search(track.name)
 
@@ -88,7 +131,7 @@ class SpotifyConnector(Connector):
             else:
                 print("add logging for not found and remeber what track not found")
 
-        return searched_track
+        return None
 
     def create_playlist(
         self, playlist_name: str, track_list: list, public_visibilty: bool = False

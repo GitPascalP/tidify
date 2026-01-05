@@ -42,14 +42,14 @@ logger = logging.getLogger(__name__)
 def main() -> None:
     # args = parse_arguments()
 
-    spotify_connector = SpotifyConnector()
+    #spotify_connector = SpotifyConnector()
     tidal_connector = TidalConnector()
 
     tidal_connector.login()
     tidal_connector.get_playlists()
 
-    spotify_connector.login()
-    spotify_connector.get_playlists()
+    #spotify_connector.login()
+    #spotify_connector.get_playlists()
 
     # TODO
     # create interface / main class for

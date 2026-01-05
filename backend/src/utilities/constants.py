@@ -1,3 +1,3 @@
 """ """
 
-GLOBAL_LOGLEVEL = "Debug"
+GLOBAL_LOGLEVEL = "Info"

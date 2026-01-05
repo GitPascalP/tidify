@@ -7,6 +7,7 @@ import tidalapi
 from connectors.connector import Connector
 from utilities.constants import GLOBAL_LOGLEVEL
 from utilities.setup_logger import setup_logger
+from tidify_dataclasses.tidify_dataclasses import Track, Playlist
 
 setup_logger(log_level=GLOBAL_LOGLEVEL)
 logger = logging.getLogger(__name__)
@@ -25,13 +26,13 @@ class TidalConnector(Connector):
     ) -> None:
         self.session = tidalapi.Session()
         self.session.login_oauth_simple()
-        logger.info(f"Logged in as: {self.session.user.username}")
+
+        logger.info(f"Tidal - Logged in as: {self.session.user.username}")
 
     def get_playlists(
         self,
     ) -> dict:
         playlist_data = {}
-        track_data = namedtuple("Track", "name, artist")
         playlists = self.session.user.playlists()
 
         if playlists:
@@ -39,11 +40,15 @@ class TidalConnector(Connector):
                 tracks = playlist.tracks()
                 if tracks:
                     playlist_data[playlist.name] = [
-                        track_data(track.name, track.artist.name) for track in tracks
+                        Track(
+                            name=track.name,
+                            artist=track.artist.name,
+                            album=track.album.name
+                            ) for track in tracks
                     ]
                 else:
                     logger.warning(
-                        "Playlist {playlist.name} is empty or tracks can not be found"
+                        f"Playlist {playlist.name} is empty or tracks can not be found"
                     )
 
         else:
@@ -53,15 +58,14 @@ class TidalConnector(Connector):
 
         return playlist_data
 
-    def get_tracks_from_playlist(self) -> None:
+    def get_favourite(self) -> None:
         raise NotImplementedError
 
-    def find_track(self, track: namedtuple) -> dict:
+    def find_track(self, track: Track) -> dict:
         searched_track = {}
         search_results = self.session.search(track.name.lower())
 
         for result in search_results["tracks"]:
-            number_of_artists = len(result.artists)
             result_artists = [artist.name for artist in result.artists]
 
             close_matches = get_close_matches(
@@ -72,16 +76,26 @@ class TidalConnector(Connector):
 
             if len(close_matches) == 1:
                 searched_track = result
-                break
+                return searched_track
             elif len(close_matches) > 1:
                 print("multiple artists found", result_artists)
                 raise NotImplementedError
             else:
-                print("add logging for not found and remeber what track not found")
+                # continue if no results are found in current search entry
+                continue
 
-        logging.info(f"{searched_track} found")
+        logging.info(f"{track.name} not found")
+        return None
 
-        return searched_track
+    def create_playlist(self, name: str, tracks: list, description: str = "") -> None:
+        playlist = self.session.user.create_playlist(name, description)
+        track_ids = []
 
-    def create_playlist(self) -> None:
-        pass
+        for track in tracks:
+            result = self.find_track(track)
+            if result:
+                track_ids.append(result.id)
+        
+        playlist.add(track_ids)
+
+        logging.info(f"Playlist {playlist.name} with {len(track_ids)} tracks created")
