@@ -1,3 +1,0 @@
-""" """
-
-GLOBAL_LOGLEVEL = "Info"
